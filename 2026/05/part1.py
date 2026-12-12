@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import fileinput
 import re
+from itertools import product
 from typing import assert_never, Self
 
 
@@ -100,7 +101,7 @@ type Button = (
 
 class Number:
     def __init__(self, *digits: int):
-        self._digits = list(digits)
+        self._digits = list(digits) or [0]
 
     def __repr__(self) -> str:
         return "Number({digits})".format(digits=", ".join(map(str, self._digits)))
@@ -110,33 +111,23 @@ class Number:
 
     @property
     def value(self) -> int:
-        if not self._digits:
-            return 0
+        assert len(self._digits) > 0
         return int("".join(map(str, self._digits)))
 
-    def apply(self, button: Button) -> None:
+    def press(self, button: Button) -> None:
         match button:
             case AppendButton(digit=digit):
                 self._digits.append(digit)
             case MultiplyButton(value=value):
-                new_value = self.value * value
-                if new_value == 0:
-                    self._digits.clear()
-                else:
-                    self._digits = [int(d) for d in str(new_value)]
+                self._digits = [int(d) for d in str(self.value * value)]
             case DivideButton(value=value):
-                new_value = self.value // value
-                if new_value == 0:
-                    self._digits.clear()
-                else:
-                    self._digits = [int(d) for d in str(new_value)]
+                self._digits = [int(d) for d in str(self.value // value)]
             case ReplaceButton(source=s, target=t):
                 self._digits = [t if d == s else d for d in self._digits]
             case OctalButton():
-                if (v := self.value) != 0:
-                    self._digits = [int(d) for d in f"{v:o}"]
+                self._digits = [int(d) for d in f"{self.value:o}"]
             case BackspaceButton():
-                self._digits = self._digits[-1:]
+                self._digits = self._digits[:-1] or [0]
             case other:
                 assert_never(other)
 
@@ -157,8 +148,14 @@ def parse_buttons(line: str) -> list[Button]:
 
 def solve(line: str) -> int:
     available_buttons = parse_buttons(line)
-    print([str(b) for b in available_buttons])
-    raise NotImplementedError
+    reachable_numbers = set()
+    for length in range(4):
+        for buttons in product(available_buttons, repeat=length):
+            n = Number()
+            for button in buttons:
+                n.press(button)
+            reachable_numbers.add(n.value)
+    return sum(reachable_numbers)
 
 
 if __name__ == "__main__":
